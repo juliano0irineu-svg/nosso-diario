@@ -105,6 +105,7 @@ h1.hand u{text-decoration:none;background:linear-gradient(transparent 62%,rgba(2
 .note b{font-size:25px}.pin{position:absolute;top:-8px;left:50%;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff8a8a,#c01f2e);box-shadow:1px 2px 2px rgba(0,0,0,.35)}
 .note button{font:700 19px var(--hand);color:var(--accent);text-decoration:underline}
 .memory{background:#d8ecf5;transform:rotate(1deg)}
+.aniv{background:#e6d6f7;transform:rotate(-.8deg)}.aniv h5{margin:0 0 4px;font:700 21px var(--hand)}.aniv ul{list-style:none;margin:0;padding:0}.aniv li{font:500 19px/1.35 var(--hand)}.aniv li b{color:#6b3fa0}.aniv small{font:500 16px var(--hand);opacity:.7}
 /* polaroids */
 .pols{display:flex;gap:14px;overflow-x:auto;padding:12px 4px 16px;margin:0 -16px 0 -4px;scrollbar-width:none}
 .pol{flex:none;width:136px;background:#fff;padding:8px 8px 7px;box-shadow:2px 5px 12px rgba(60,40,20,.25);text-align:left;position:relative}
@@ -952,6 +953,8 @@ function home(){
  const pend=DB.filter(e=>e.pendente).length;
  const ano=new Date(now);ano.setFullYear(ano.getFullYear()-1);
  const lembr=DB.find(e=>e.data&&Math.abs(new Date(e.data)-ano)<3*864e5);
+const isAniv=e=>{const T=(e.tags||[]).map(t=>norm(t).replace(/[^a-z]/g,''));return T.some(t=>/niver/.test(t)&&/namoro/.test(t))||(T.some(t=>/^(aniversario|niver)$/.test(t))&&T.includes('namoro'))};
+const anivs=DB.filter(e=>done(e)&&isAniv(e)).sort((a,b)=>(a.data||'').localeCompare(b.data||''));
  const rec=DB.filter(e=>done(e)&&e.data).sort((a,b)=>b.data.localeCompare(a.data)).slice(0,6);
  return `<div class="page">
  <div class="hdr"><div class="jv"><u>J &amp; V</u></div>
@@ -964,6 +967,7 @@ function home(){
  <div class="note pink"><div class="pin"></div>Este mês: <b>${cnt('lugares')}</b> lugares, <b>${cnt('comidas')}</b> comidas, <b>${cnt('bebidas')}</b> bebidas e <b>${cnt('casa')}</b> em casa!
  ${pend?`<button class="pendtag" data-go="lista" data-f="pendente">⚡ ${pend} ${pend>1?'registros':'registro'} pra completar →</button>`:''}</div>
  ${lembr?`<div class="note memory"><div class="pin" style="background:radial-gradient(circle at 35% 35%,#8ab4ff,#1f4fc0)"></div>📅 Há 1 ano vocês foram no <button data-open="${lembr.id}">${esc(lembr.nome)}</button></div>`:''}
+ <div class="note aniv"><div class="pin" style="background:radial-gradient(circle at 35% 35%,#c9a4f2,#6b3fa0)"></div><h5>🎂 Nossos aniversários de namoro</h5>${anivs.length?`<ul>${anivs.map(e=>{const d=e.data?e.data.split('-'):[];return `<li><b>${d[0]||'?'}</b>${d[2]?` · ${d[2].slice(0,2)}/${d[1]}`:''} · <button data-open="${e.id}">${esc(e.nome)}</button></li>`}).join('')}</ul>`:`<small>Coloque #aniversariodenamoro num registro pra ele aparecer aqui 💜</small>`}</div>
  </div>`;
 }
 function tipos(){const c=CATS[S.cat],A=DB.filter(e=>e.cat===S.cat&&done(e)),T=TIPOS[S.cat];
