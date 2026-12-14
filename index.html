@@ -1358,7 +1358,7 @@ document.addEventListener('click',ev=>{
  if(d.cat){go(TIPOS[d.cat]?'tipos':'lista',{cat:d.cat,filter:'todos',q:''});return}
  if(d.tf){go('lista',{filter:d.tf,q:''});return}
  if(d.open){S.dtab='av';S.vadd=false;S.item=null;S.itemDel=null;S.prev=S.view;go('detalhe',{id:+d.open});return}
- if(d.back!==undefined){const st=S.stk||[];let t=st.pop();while(t&&t.view==='novo'&&!t.edit)t=st.pop();S.dd=false;if(!t){S.edit=null;go('home',{_nb:1},'back');return}const x={...t,_nb:1},v=x.view;delete x.view;S.edit=v==='novo'?x.edit:null;delete x.edit;go(v,x,'back');return}
+ if(d.back!==undefined){const st=S.stk||[];const same=t=>t.view===S.view&&t.id===S.id&&t.grp===S.grp&&t.cat===S.cat&&(t.view!=='lista'||t.filter===S.filter);let t=st.pop();while(t&&((t.view==='novo'&&!t.edit)||same(t)))t=st.pop();S.dd=false;if(!t){S.edit=null;go('home',{_nb:1},'back');return}const x={...t,_nb:1},v=x.view;delete x.view;S.edit=v==='novo'?x.edit:null;delete x.edit;go(v,x,'back');return}
  if(d.nback!==undefined){const e=S.edit;readForm();if(e.id||e.fromWish||e.status==='quero'||!e.cat){S.edit=null;const st=S.stk||[];let t=st.pop();while(t&&t.view==='novo')t=st.pop();if(!t){go('home',{_nb:1},'back');return}const x={...t,_nb:1},v=x.view;delete x.view;delete x.edit;go(v,x,'back');return}
   if(e._sx){if(e.ex)e.nome='';delete e.ex;delete e._sx}else if(e._st){delete e.tipo;delete e._st}else if(e._sg){delete e.grupo;delete e._sg}else{e.cat=null;delete e.ex}go('novo',{},'back');return}
  if(d.f&&S.view==='lista'){if(d.f==='pendente'&&S.filter==='pendente')S.filter=S.lastF||'todos';else{if(S.filter!=='pendente')S.lastF=S.filter;S.filter=d.f}render();return}
