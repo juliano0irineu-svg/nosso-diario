@@ -364,6 +364,7 @@ h1.hand u{text-decoration:none;background:linear-gradient(transparent 62%,rgba(2
 .mh{font:700 22px var(--hand);margin:0 0 6px}.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.mrow{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.55);border-left:5px solid var(--c);border-radius:6px;padding:6px 9px;text-align:left}.mrow .mem{font-size:18px;line-height:1}.mrow .mem .bico svg{width:22px;height:20px}.note .mrow,.note .mrow *{text-decoration:none!important}.note .mrow .mn{flex:1;font:600 14.5px var(--ui);color:var(--ink)!important}.mrow b{font:700 20px var(--hand);color:var(--c)}
 .tabs5{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:18px 0 8px;align-items:end}.tabs5 .tab{position:relative;background:var(--c);color:#fff;border-radius:12px 12px 4px 4px;padding:10px 2px 8px;text-align:center;box-shadow:0 2px 0 rgba(0,0,0,.18)}.tabs5 .tab .em{display:block;font-size:24px;line-height:1;height:26px}.tabs5 .tab .em .bico svg{width:28px;height:26px}.tabs5 .tab b{display:block;font:700 15px var(--hand);margin-top:4px;white-space:nowrap}.tabs5 .tab i{position:absolute;top:-8px;right:-3px;background:#fff;color:var(--c);font:800 11px var(--ui);font-style:normal;border-radius:10px;padding:2px 6px;box-shadow:0 1px 2px rgba(0,0,0,.3)}
 .mlist{list-style:none;margin:0;padding:0}.mlist li{margin:0}.note .mlist button{display:flex;align-items:center;gap:8px;width:100%;padding:3px 2px;text-decoration:none!important;color:#3b3027!important;font:600 23px 'Dancing Script',cursive}.mlist .pen{width:22px;height:22px;flex:none;fill:none;stroke:#5b5550;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.85}.mlist .dots{flex:1;border-bottom:2px dotted rgba(91,85,80,.45);margin:0 4px;transform:translateY(5px)}.mlist b{font:700 24px 'Dancing Script',cursive;color:#3b3027;min-width:18px;text-align:right}.note .mh{font:700 27px 'Dancing Script',cursive;margin:0 0 4px}
+.cmodal .falt{background:#fff1c9;border:1px dashed #d4b44a;border-radius:10px;padding:8px 10px;margin:4px 0 4px;font:600 14px var(--ui);color:#6b4e12}.cmodal .falt small{font-weight:500;opacity:.85}
 /* app real: tela cheia, sem moldura */
 html,body{height:100%;background:var(--paper);overscroll-behavior:none}
 .stage{display:block}.device{width:100%;height:100%;border-radius:0;padding:0;background:none;box-shadow:none;transform:none!important}
@@ -952,7 +953,20 @@ const done=e=>e.status!=='quero';
 const gk=e=>norm(e.nome).trim();
 const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const days=()=>Math.floor((Date.now()-START)/864e5);
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#scr').appendChild(d);setTimeout(()=>d.remove(),1800)}
+function faltas(e){const b=[],a=[];const W=e.status==='quero',CPx=isCompra(e);
+ if(!e.nome)b.push(e.cat==='comidas'?'o que comemos':e.cat==='bebidas'?'o que bebemos':'o nome');
+ if(!W){if(e.cat==='comidas'&&!e.grupo)b.push('besteira ou refeição');
+  if(e.cat==='comidas'&&!e.tipo)b.push('doce ou salgado');
+  if(e.cat==='bebidas'&&!e.tipo)b.push('com ou sem álcool');
+  if(e.cat==='casa'&&!e.tipo)b.push('o tipo (assistir, jogar…)');
+  if(e.cat==='lugares'&&!e.tipo&&!e.lugar)b.push('o tipo de lugar');
+  if((e.cat==='comidas'||e.cat==='bebidas')&&!e.deOnde)b.push('de onde');
+  if(e.deOnde&&!e.deUnid&&new Set(DB.filter(x=>x.cat==='lugares'&&norm(x.nome).trim()===norm(e.deOnde).trim()).map(x=>x.unidade||'')).size>1)b.push('qual unidade');
+  if(!CPx){if(!e.notaJ)a.push('a nota do Juliano');if(!e.notaV)a.push('a nota da Vitória')}}
+ return {b,a}}
+const aceitaDe=(n,u)=>{const P=DB.filter(x=>x.cat==='lugares'&&norm(x.nome).trim()===norm(n||'').trim());const x=P.find(x=>(x.unidade||'')===(u||''))||P.find(x=>(x.aceita||[]).length);return x&&x.aceita&&x.aceita.length?[...x.aceita]:null};
+const lst=L=>L.length>1?L.slice(0,-1).join(', ')+' e '+L[L.length-1]:L[0];
+function toast(t,ms){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#scr').appendChild(d);setTimeout(()=>d.remove(),ms||1800)}
 function snap(){const st=$('#scroll').scrollTop,w=document.createElement('div');w.className='fpage';const c=$('#app').cloneNode(true);c.removeAttribute('id');c.classList.add('appc');c.style.transform=`translateY(${-st}px)`;w.appendChild(c);return w}
 function go(v,extra={},dir){if(!extra._nb&&S.unlocked&&(S.view!==v||(extra.id!==undefined&&extra.id!==S.id)||(extra.cat!==undefined&&extra.cat!==S.cat)||(v==='lista'&&extra.filter!==undefined&&extra.filter!==S.filter))){(S.stk=S.stk||[]).push({view:S.view,cat:S.cat,filter:S.filter,q:S.q,id:S.id,grp:S.grp,wcat:S.wcat,edit:S.view==='novo'?S.edit:null});if(S.stk.length>40)S.stk.shift()}delete extra._nb;if(v==='home')S.stk=[];if(v!=='novo'){S.dot=false;S.donew=false;S.nmt=false;S.nmnew=false;S.dut=false}if(v==='detalhe'&&extra.id!==undefined&&extra.id!==S.id){S.dtab='av';S.vadd=false;S.vedit=undefined;S.hopen=false;S.hadd=false;S.hedit=undefined}const can=appOpen&&S.unlocked&&!S.opening&&!anim;const old=can?snap():null;Object.assign(S,{view:v},extra);render();$('#scroll').scrollTop=0;if(old)flip(old,dir||(v==='home'?'back':'fwd'))}
 function turn(el,fwd,D){const ease='cubic-bezier(.42,0,.35,1)';el.style.backfaceVisibility='visible';
@@ -1389,10 +1403,10 @@ document.addEventListener('click',ev=>{
  if(d.exreset!==undefined){readForm();S.edit.ex='';S.edit.nome='';delete S.edit.ex;render();return}
  if(d.cadlugar!==undefined){readForm();S.stash=S.edit;S.dot=false;S.dd=false;S.edit={cat:'lugares',status:'fomos',data:new Date().toISOString().slice(0,10),notaJ:0,notaV:0,tags:[],tipo:COMPRA,forDeOnde:true};if(S.stash.qn)S.edit.qn=true;go('novo',{},'fwd');return}
  if(d.voltastash!==undefined){S.edit=S.stash;S.stash=null;S.dd=false;go('novo',{},'back');return}
- if(d.cont!==undefined){readForm();const e=S.edit;if(!e.nome){toast('Coloque pelo menos o nome');return}if((e.cat==='comidas'||e.cat==='bebidas')&&e.status!=='quero'&&!e.deOnde){toast('Escolha de onde é 📍');return}if(e.deOnde&&!e.deUnid&&new Set(DB.filter(x=>x.cat==='lugares'&&norm(x.nome).trim()===norm(e.deOnde).trim()).map(x=>x.unidade||'')).size>1){toast('Escolha qual unidade 🏬');return}const o=document.createElement('div');o.className='cmodal';o.id='sheet';o.innerHTML=`<div class="box"><b class="mt1">E agora?</b><button class="big ok" data-save="full">✅ Salvar</button><button class="big later" data-save="quick">⏳ Continuar depois<small>fica pendente pra completar</small></button><button class="cx" data-sheetx>voltar</button></div>`;$('#scr').appendChild(o);return}
- if(d.deonde!==undefined){readForm();const e=S.edit;e.deOnde=d.deonde;const us=[...new Set(DB.filter(x=>x.cat==='lugares'&&norm(x.nome).trim()===norm(d.deonde).trim()).map(x=>x.unidade||''))];e.deUnid=us.length===1?us[0]:'';S.dut=us.length>1;S.dot=false;S.donew=false;render();return}
+ if(d.cont!==undefined){readForm();const e=S.edit;const F=faltas(e);if(F.b.length){toast('Falta preencher: '+lst(F.b)+' ✏️',3200);return}const o=document.createElement('div');o.className='cmodal';o.id='sheet';o.innerHTML=`<div class="box"><b class="mt1">E agora?</b>${F.a.length?`<div class="falt">⚠️ Ainda falta ${lst(F.a)}.<br><small>Se salvar assim, fica pendente pra completar.</small></div>`:''}<button class="big ok" data-save="full">✅ Salvar</button><button class="big later" data-save="quick">⏳ Continuar depois<small>fica pendente pra completar</small></button><button class="cx" data-sheetx>voltar</button></div>`;$('#scr').appendChild(o);return}
+ if(d.deonde!==undefined){readForm();const e=S.edit;e.deOnde=d.deonde;const us=[...new Set(DB.filter(x=>x.cat==='lugares'&&norm(x.nome).trim()===norm(d.deonde).trim()).map(x=>x.unidade||''))];e.deUnid=us.length===1?us[0]:'';S.dut=us.length>1;{const ac=aceitaDe(e.deOnde,e.deUnid);if(ac)e.aceita=ac}S.dot=false;S.donew=false;render();return}
  if(d.dutog!==undefined){readForm();S.dut=!S.dut;render();return}
- if(d.deunid!==undefined){readForm();S.edit.deUnid=d.deunid;S.dut=false;render();return}
+ if(d.deunid!==undefined){readForm();S.edit.deUnid=d.deunid;{const ac=aceitaDe(S.edit.deOnde,d.deunid);if(ac)S.edit.aceita=ac}S.dut=false;render();return}
  if(d.stp){const [k,v]=d.stp.split(':'),e=S.edit;e[k]=v;e[k==='grupo'?'_sg':'_st']=1;go('novo',{},'fwd');return}
  if(d.tagx!==undefined){readForm();const e=S.edit;e._tt=1;e.tags=(e.tags||[]).filter(t=>t!==d.tagx);render();return}
  if(d.tagadd!==undefined){readForm();const e=S.edit;e._tt=1;e.tags=[...new Set([...(e.tags||[]),d.tagadd])];render();return}
@@ -1446,7 +1460,7 @@ document.addEventListener('click',ev=>{
   S.donew=false;S.dot=false;
   if(!e.cat){toast('Escolha a categoria');return}if(!e.foto)e.foto=isCompra(e)?{em:'🛒',bg:'f-sky'}:{em:DEFEM[e.cat],bg:'f-plain'};
   if(e.id){const o=DB.find(x=>x.id===e.id);if(o&&o.data&&e.data&&o.data!==e.data)(e.valores||[]).forEach(v=>{if(v.data===o.data)v.data=e.data});DB=DB.map(x=>x.id===e.id?e:x)}else{e.id=Date.now();DB.unshift(e)}
-  if(!e.id&&!e._tt)e.tags=autoTags(e);const bk=e.forDeOnde;['forDeOnde','qn','ex','_sx','_st','_sg','_tt'].forEach(k=>delete e[k]);delete e.lugar;delete e.fromWish;save();if(bk&&S.stash){S.edit=S.stash;S.stash=null;S.edit.deOnde=e.nome;S.edit.deUnid=e.unidade||'';S.dd=false;toast('📍 Lugar salvo! Voltando…');go('novo',{},'back');return}S.edit=null;S.dd=false;toast(e.status==='quero'?'Guardado nos desejos 💭':e.pendente?`⚡ Salvo · falta ${falta(e)} avaliar`:'Salvo no diário 💕');S.prev='home';go('detalhe',{id:e.id});return}
+  if(!e.id&&!e._tt)e.tags=autoTags(e);const bk=e.forDeOnde;['forDeOnde','qn','ex','_sx','_st','_sg','_tt'].forEach(k=>delete e[k]);delete e.lugar;delete e.fromWish;save();if(bk&&S.stash){S.edit=S.stash;S.stash=null;S.edit.deOnde=e.nome;S.edit.deUnid=e.unidade||'';if((e.aceita||[]).length)S.edit.aceita=[...e.aceita];S.dd=false;toast('📍 Lugar salvo! Voltando…');go('novo',{},'back');return}S.edit=null;S.dd=false;toast(e.status==='quero'?'Guardado nos desejos 💭':e.pendente?`⚡ Salvo · falta ${falta(e)} avaliar`:'Salvo no diário 💕');S.prev='home';go('detalhe',{id:e.id});return}
  if(d.sortear!==undefined){const L=wishes(),e=L[Math.floor(Math.random()*L.length)];if(!e){toast('Nenhum desejo aqui ainda');return}$('#sorteio').innerHTML=`<div class="note" style="margin:0 0 16px"><div class="pin"></div>🎲 Que tal: <b>${esc(e.nome)}</b>?</div>`;return}
  if(d.reset!==undefined){DB=SAMPLE.map(o=>({...o}));save();toast('Exemplos de volta');go('home');return}
  if(d.lockout!==undefined){lockNow(true);return}
