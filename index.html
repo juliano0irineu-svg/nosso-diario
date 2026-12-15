@@ -845,6 +845,7 @@ const IC={lock:`<svg
 const CATS={lugares:{n:'Lugares',c:'var(--lug)',e:'📍'},comidas:{n:'Comidas',c:'var(--com)',e:'🍽️'},bebidas:{n:'Bebidas',c:'var(--beb)',e:'<span class="bico"><svg viewBox="0 0 64 56" aria-hidden="true"><path d="M3 9h30L18 27z" fill="#fff3c4" stroke="#6b5a45" stroke-width="2.4" stroke-linejoin="round"/><path d="M8 13.5h20L18 25z" fill="#f6d77a"/><line x1="12" y1="4" x2="21" y2="19" stroke="#6b5a45" stroke-width="1.8" stroke-linecap="round"/><circle cx="17.5" cy="16.5" r="4" fill="#7c9a3a" stroke="#4f6a1f" stroke-width="1.4"/><circle cx="18.3" cy="16" r="1.3" fill="#d6453d"/><line x1="18" y1="27" x2="18" y2="47" stroke="#6b5a45" stroke-width="2.4"/><line x1="9" y1="48" x2="27" y2="48" stroke="#6b5a45" stroke-width="2.6" stroke-linecap="round"/><rect x="36" y="12" width="22" height="38" rx="4" fill="#d62f2f" stroke="#8f1d1d" stroke-width="1.6"/><rect x="38" y="8.5" width="18" height="5" rx="2" fill="#c9c9c9" stroke="#8a8a8a" stroke-width="1.2"/><rect x="36" y="46" width="22" height="4" rx="2" fill="#bdbdbd"/><path d="M36 28c6-5 12 4 22-3v7c-10 7-16-2-22 3z" fill="#fff"/><rect x="39" y="15" width="3" height="28" rx="1.5" fill="#fff" opacity=".35"/></svg></span>'},viagens:{n:'Viagens',c:'var(--via)',e:'✈️'},casa:{n:'Em casa',c:'var(--cas)',e:'🏠'}};
 const FACE=['','😬','😕','😐','😋','😍'];
 const COMPRA='Onde compramos';const TIPOS_LUGAR=['Pra comer','Pra beber','Pra passear','Pra se divertir',COMPRA];
+const tl=e=>String((e&&e.tipo)||'').split(' + ').filter(Boolean);
 const isCompra=e=>e&&e.cat==='lugares'&&e.tipo===COMPRA;
 const falta=e=>isCompra(e)?'':!e.notaJ&&!e.notaV?'os dois':!e.notaJ?'o Juliano':!e.notaV?'a Vitória':'';
 const faltaC=e=>isCompra(e)?'':!e.notaJ&&!e.notaV?'J e V':!e.notaJ?'J':!e.notaV?'V':'';
@@ -1070,13 +1071,13 @@ const anivs=DB.filter(e=>done(e)&&isAniv(e)).sort((a,b)=>(a.data||'').localeComp
 function tipos(){const c=CATS[S.cat],A=DB.filter(e=>e.cat===S.cat&&done(e)),T=TIPOS[S.cat];
  const card=(f,em,n,k,cls='')=>`<button class="tcard ${cls}" data-tf="${f}"><span class="tem">${em}</span><b>${n}</b><small>${k} ${k===1?'registro':'registros'}</small><i class="chev">›</i></button>`;
  return `<div class="page"><div class="top"><button class="back" data-back aria-label="Voltar">${IC.back}</button><h1 class="hand">${c.e} ${c.n}</h1></div><div class="sub">o que vocês querem ver?</div>
- <div class="tcards" style="--c:${c.c}">${T.map(t=>card(t,TEM[t],t,A.filter(e=>e.tipo===t).length)).join('')}</div></div>`}
+ <div class="tcards" style="--c:${c.c}">${T.map(t=>card(t,TEM[t],t,A.filter(e=>e.tipo===t||tl(e).includes(t)).length)).join('')}</div></div>`}
 function lista(){
  let L=DB.filter(e=>(!S.cat||e.cat===S.cat)&&(done(e)||S.q));
  if(TIPOS[S.cat]&&!TEM[S.filter]&&S.filter!=='pendente')S.filter=TIPOS[S.cat][0];
  const f=S.filter;
  if(S.flagV)L=L.filter(both);
- if(f==='pendente')L=L.filter(e=>e.pendente);if(TEM[f])L=L.filter(e=>e.tipo===f);
+ if(f==='pendente')L=L.filter(e=>e.pendente);if(TEM[f])L=L.filter(e=>e.tipo===f||tl(e).includes(f));
  if(S.q)L=L.filter(e=>match(e,S.q));
  L.sort(S.sort==='nota'?(a,b)=>avg(b)-avg(a):S.sort==='preco'?(a,b)=>(+b.preco||0)-(+a.preco||0):(a,b)=>(b.data||'').localeCompare(a.data||''));
  const c=S.cat?CATS[S.cat]:null;
@@ -1236,14 +1237,14 @@ function novo(){
  const lg=e.lugar?LUG.find(x=>norm(x.nome).trim()===e.lugar):null;
  const F=(id,l,v,ph='',t='text')=>`<div class="fl"><label for="${id}">${l}</label><input id="${id}" type="${t}" value="${esc(v)}" placeholder="${ph}"></div>`;
  const CP=isCompra(e)||(lg&&DB.some(x=>isCompra(x)&&norm(x.nome).trim()===e.lugar));
- const PLs=(()=>{const m=new Map();DB.filter(x=>x.cat==='lugares'&&done(x)).forEach(x=>{const k=norm(x.nome).trim();if(!m.has(k))m.set(k,{nome:x.nome,us:[],c:isCompra(x)});const g=m.get(k);if(!g.us.includes(x.unidade||''))g.us.push(x.unidade||'');g.u=g.us.filter(Boolean).join(' ')});return [...m.values()].sort((a,b)=>a.nome.localeCompare(b.nome))})();
+ const PLs=(()=>{const m=new Map();DB.filter(x=>x.cat==='lugares'&&done(x)).forEach(x=>{const k=norm(x.nome).trim();if(!m.has(k))m.set(k,{nome:x.nome,us:[],c:false,o:false});const g=m.get(k);if(tl(x).includes(COMPRA))g.c=true;if(tl(x).some(t=>t!==COMPRA))g.o=true;if(!g.us.includes(x.unidade||''))g.us.push(x.unidade||'');g.u=g.us.filter(Boolean).join(' ')});return [...m.values()].sort((a,b)=>a.nome.localeCompare(b.nome))})();
  const cnt=n=>DB.filter(x=>x.deOnde&&norm(x.deOnde).trim()===norm(n).trim()).length;
  const opt=x=>`<button type="button" class="${e.deOnde===x.nome?'on':''}" data-deonde="${esc(x.nome)}" data-q="${esc(norm(x.nome+' '+x.u))}"><span>${esc(x.nome)}${x.us.length===1&&x.us[0]?` <small>· ${esc(x.us[0])}</small>`:x.us.length>1?` <small>· ${x.us.length} unidades</small>`:''}</span><small>${x.c?(cnt(x.nome)?cnt(x.nome)+(cnt(x.nome)>1?' coisas':' coisa'):''):'🍽️'}</small></button>`;
  const UN=e.deOnde?((PLs.find(x=>norm(x.nome).trim()===norm(e.deOnde).trim())||{us:[]}).us):[];
  const DEUN=UN.length>1?`<div class="fl"><label>Qual unidade?</label><button type="button" class="sel" data-dutog>${e.deUnid?'🏬 '+esc(e.deUnid):'Escolher unidade…'}<span>${S.dut?'▴':'▾'}</span></button><input type="hidden" id="f-deunid" value="${esc(e.deUnid||'')}">${S.dut?`<div class="dd">${UN.map(u=>`<button type="button" class="${e.deUnid===u?'on':''}" data-deunid="${esc(u)}"><span>${esc(u||'sem bairro')}</span></button>`).join('')}</div>`:''}</div>`:`<input type="hidden" id="f-deunid" value="${esc(e.deUnid||'')}">`;
  const DEONDE=`<div class="fl"><label>De onde? <small style="color:var(--accent)">(obrigatório)</small></label><button type="button" class="sel" data-dotog>${e.deOnde?'📍 '+esc(e.deOnde)+(e.deUnid&&UN.length<2?' · '+esc(e.deUnid):''):'Escolher lugar…'}<span>${S.dot?'▴':'▾'}</span></button><input type="hidden" id="f-deonde" value="${esc(e.deOnde||'')}">
   ${S.dot?`<div class="dd">${PLs.length?`<input class="srch" placeholder="🔍 procurar lugar…" oninput="const q=this.value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();this.parentNode.querySelectorAll('[data-q]').forEach(b=>b.style.display=b.dataset.q.includes(q)?'':'none')">`:''}
-  ${PLs.some(x=>x.c)?`<span class="gh">🛒 ONDE COMPRAMOS</span>${PLs.filter(x=>x.c).map(opt).join('')}`:''}${PLs.some(x=>!x.c)?`<span class="gh">🍽️ ONDE COMEMOS</span>${PLs.filter(x=>!x.c).map(opt).join('')}`:''}
+  ${PLs.some(x=>x.c)?`<span class="gh">🛒 ONDE COMPRAMOS</span>${PLs.filter(x=>x.c).map(opt).join('')}`:''}${PLs.some(x=>x.o||!x.c)?`<span class="gh">🍽️ ONDE COMEMOS</span>${PLs.filter(x=>x.o||!x.c).map(opt).join('')}`:''}
   <button type="button" class="nwl" data-cadlugar>+ Cadastrar lugar ${PLs.length?'':'(nenhum ainda)'}</button></div>`:''}</div>${DEUN}`;
  const CB=(cat==='comidas'||cat==='bebidas'||cat==='casa')&&!lg,CT=e.tipo,VB=cat==='bebidas'?'bebemos':cat==='comidas'?'comemos':CT==='Jogar'?'jogamos':CT==='Cozinhar'?'fizemos':'assistimos';
  const ITs=CB?(()=>{const m=new Map();DB.filter(x=>x.cat===cat&&x.id!==e.id&&x.nome&&(cat!=='casa'||x.tipo===CT)&&(cat!=='comidas'||!x.grupo||!e.grupo||x.grupo===e.grupo)).forEach(x=>{const k=gk(x);if(!m.has(k))m.set(k,{nome:x.nome,s:[]});if(x.sabor&&!m.get(k).s.includes(x.sabor))m.get(k).s.push(x.sabor);if(x.emoji&&!m.get(k).em)m.get(k).em=x.emoji;m.get(k).n=(m.get(k).n||0)+1});return [...m.values()].sort((a,b)=>a.nome.localeCompare(b.nome))})():[];
@@ -1268,7 +1269,7 @@ function novo(){
  <div class="form">
  ${e.id?`<div class="fl"><label>Categoria</label>${seg('cat',Object.keys(CATS).map(k=>CATS[k].n),CATS[cat].n)}</div>`:`<div class="catsel"><span class="tag" style="--c:${CATS[cat].c}">${CATS[cat].e} ${CATS[cat].n}</span><button data-trocacat>trocar</button></div>`}
  ${cat==='lugares'&&!e.id&&!W?`<div class="fl"><label>Qual lugar?</label><button type="button" class="sel" data-ddtog>${lg?esc(lg.nome):'✨ Novo lugar'}<span>▾</span></button>${S.dd?`<div class="dd"><button type="button" class="new ${!lg?'on':''}" data-lugar="">✨ Novo lugar</button>${LUG.map(x=>`<button type="button" class="${lg===x?'on':''}" data-lugar="${esc(norm(x.nome).trim())}">${esc(x.nome)}<small>${x.n} ${x.n>1?'unidades':'unidade'}</small></button>`).join('')}</div>`:''}</div>`:''}
- ${cat==='lugares'&&!lg?`<div class="fl"><label>Tipo de lugar</label>${seg('tipo',TIPOS_LUGAR,e.tipo)}</div>`:''}
+ ${cat==='lugares'&&!lg?`<div class="fl"><label>Tipo de lugar <small style="color:var(--ink2);font:500 12px var(--ui)">(pode marcar mais de um)</small></label><div class="seg" data-segm="tipo">${TIPOS_LUGAR.map(o=>`<button type="button" class="${tl(e).includes(o)?'on':''}" data-v="${esc(o)}">${tl(e).includes(o)?'✓ ':''}${o}</button>`).join('')}</div></div>`:''}
  ${cat==='casa'?`<div class="fl"><label>Tipo</label>${seg('tipo',TIPOS_CASA,e.tipo)}</div>`:''}
  ${cat==='comidas'?`<div class="fl"><label>Besteira ou refeição?</label>${seg('grupo',GRUPOS.map(g=>g[0]),e.grupo)}</div><div class="fl"><label>Doce ou salgado?</label>${seg('tipo',TIPOS_COM,e.tipo)}</div>`:''}
  ${cat==='bebidas'?`<div class="fl"><label>Tipo</label>${seg('tipo',TIPOS_BEB,e.tipo)}</div>`:''}
@@ -1286,7 +1287,7 @@ function novo(){
  <div class="person"><h4>Vitória</h4>${rate('V',e.notaV)}<div class="fl" style="margin-top:6px"><textarea id="f-comV" placeholder="Comentário da Vitória">${esc(e.comV)}</textarea></div>${COM('V')}</div>`}
  <div class="fl"><label>Quem escolheu?</label>${seg('escolheu',['Juliano','Vitória','Os dois'],e.escolheu)}</div>
  ${MON('f-preco','Preço (opcional)',e.preco)}`}
- ${['lugares','comidas','bebidas'].includes(cat)&&!(cat==='lugares'&&['Pra passear','Pra se divertir'].includes(e.tipo))?`<div class="fl"><label>💳 Aceita</label><div class="cks">${ACEITA.map(a=>`<button type="button" class="${(e.aceita||[]).includes(a)?'on':''}" data-ac="${a}">${(e.aceita||[]).includes(a)?'☑':'☐'} ${a}</button>`).join('')}</div></div>`:''}
+ ${['lugares','comidas','bebidas'].includes(cat)&&!(cat==='lugares'&&tl(e).length&&tl(e).every(t=>['Pra passear','Pra se divertir'].includes(t)))?`<div class="fl"><label>💳 Aceita</label><div class="cks">${ACEITA.map(a=>`<button type="button" class="${(e.aceita||[]).includes(a)?'on':''}" data-ac="${a}">${(e.aceita||[]).includes(a)?'☑':'☐'} ${a}</button>`).join('')}</div></div>`:''}
  ${QN?'':cat==='lugares'?F('f-end','🗺️ Link do Google Maps (opcional)',e.endereco,'cole aqui o link do Maps'):''}
  ${QN||cat!=='casa'||e.tipo!=='Cozinhar'?'':F('f-link','🔗 Link da receita',e.link,'cole aqui o link da receita')}
  ${QN?'':TG}`}
@@ -1313,9 +1314,9 @@ function nos(){
  const F=DB.filter(e=>done(e)&&!e.pendente);
  const mm=k=>{const a=F.filter(e=>e[k]);return a.length?(a.reduce((s,e)=>s+e[k],0)/a.length).toFixed(1).replace('.',','):'-'};
  const esc1=F.filter(e=>e.escolheu==='Juliano').length,esc2=F.filter(e=>e.escolheu==='Vitória').length;
- const top=Object.values(DB.filter(e=>e.cat==='lugares'&&e.tipo==='Pra comer'&&done(e)&&avg(e)).reduce((m,e)=>{(m[gk(e)]=m[gk(e)]||[]).push(e);return m},{})).map(g=>({g,n:g[0].nome,a:g.reduce((s,e)=>s+avg(e),0)/g.length})).sort((a,b)=>b.a-a.a).slice(0,10);
+ const top=Object.values(DB.filter(e=>e.cat==='lugares'&&tl(e).includes('Pra comer')&&done(e)&&avg(e)).reduce((m,e)=>{(m[gk(e)]=m[gk(e)]||[]).push(e);return m},{})).map(g=>({g,n:g[0].nome,a:g.reduce((s,e)=>s+avg(e),0)/g.length})).sort((a,b)=>b.a-a.a).slice(0,10);
  const fav=[...F].sort((a,b)=>avg(b)-avg(a))[0];
- const ach=[['🍽️','10 restaurantes',DB.filter(e=>e.cat==='lugares'&&e.tipo==='Pra comer'&&done(e)).length>=10],['✈️','Primeira viagem',DB.some(e=>e.cat==='viagens')],['🍹','5 bebidas',DB.filter(e=>e.cat==='bebidas').length>=5],['🎬','5 filmes juntos',DB.filter(e=>e.tipo==='Assistir').length>=5],['🍳','Chefs do casal',DB.some(e=>e.tipo==='Cozinhar')],['💯','50 lembranças',DB.length>=50]];
+ const ach=[['🍽️','10 restaurantes',DB.filter(e=>e.cat==='lugares'&&tl(e).includes('Pra comer')&&done(e)).length>=10],['✈️','Primeira viagem',DB.some(e=>e.cat==='viagens')],['🍹','5 bebidas',DB.filter(e=>e.cat==='bebidas').length>=5],['🎬','5 filmes juntos',DB.filter(e=>e.tipo==='Assistir').length>=5],['🍳','Chefs do casal',DB.some(e=>e.tipo==='Cozinhar')],['💯','50 lembranças',DB.length>=50]];
  const pins=DB.filter(e=>e.cat==='lugares'&&e.x);
  const disc=F.filter(e=>e.notaJ&&e.notaV).sort((a,b)=>Math.abs(b.notaJ-b.notaV)-Math.abs(a.notaJ-a.notaV))[0];
  const f1=x=>x.toFixed(1).replace('.',','),av=(L,k)=>{const a=L.filter(e=>e[k]);return a.length?a.reduce((s,e)=>s+e[k],0)/a.length:0};
@@ -1508,6 +1509,7 @@ document.addEventListener('click',ev=>{
  if(d.itdelno!==undefined){S.itemDel=null;render();return}
  if(d.itdelok){const e=DB.find(x=>x.id===S.id);e.itens=(e.itens||[]).filter(i=>i.id!==+d.itdelok);S.itemDel=null;save();toast('Item apagado');render();return}
  if(d.v&&b.closest('[data-rate]')){readForm();const w=b.closest('[data-rate]').dataset.rate;S.edit['nota'+w]=+d.v;render();return}
+ if(d.v!==undefined&&b.closest('[data-segm]')){readForm();const e=S.edit;let L=tl(e);L=L.includes(d.v)?L.filter(t=>t!==d.v):[...L,d.v];e.tipo=TIPOS_LUGAR.filter(t=>L.includes(t)).join(' + ');render();return}
  if(d.v!==undefined&&b.closest('[data-seg]')){readForm();const s=b.closest('[data-seg]').dataset.seg,e=S.edit,val=d.v;
   if(s==='cat')e.cat=Object.keys(CATS).find(k=>CATS[k].n===val);
   else if(s==='status')e.status=val==='Quero ir'?'quero':'fomos';
