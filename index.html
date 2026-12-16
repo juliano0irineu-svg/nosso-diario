@@ -564,7 +564,7 @@ function faltas(e){const b=[],a=[];const W=e.status==='quero',CPx=isCompra(e);
  return {b,a}}
 const aceitaDe=(n,u)=>{const P=DB.filter(x=>x.cat==='lugares'&&norm(x.nome).trim()===norm(n||'').trim());const x=P.find(x=>(x.unidade||'')===(u||''))||P.find(x=>(x.aceita||[]).length);return x&&x.aceita&&x.aceita.length?[...x.aceita]:null};
 function miss(e){if(e.status==='quero')return [];const m=[],c=e.cat,CPx=isCompra(e),CBx=['comidas','bebidas','casa'].includes(c);
- if(!e.nome)m.push('nome');if(c!=='lugares'&&!isFig(gEm(e)))m.push('figurinha a criar');
+ if(!e.nome)m.push('nome');if((c==='comidas'||c==='bebidas')&&!isFig(gEm(e)))m.push('figurinha a criar');
  if(c==='comidas'&&!e.grupo)m.push('besteira/refeição');
  if((TIPOS[c]||c==='lugares')&&!e.tipo)m.push('tipo');
  if(CBx&&!e.sabor)m.push(c==='casa'?(e.tipo==='Jogar'?'modo':e.tipo==='Cozinhar'?'versão':'temporada'):'sabor');
@@ -579,7 +579,7 @@ function miss(e){if(e.status==='quero')return [];const m=[],c=e.cat,CPx=isCompra
 const pend=e=>e.status!=='quero'&&(!!e.pendM||miss(e).length>0);
 const mshort=e=>{const m=miss(e);return m.length?(m.slice(0,2).join(', ')+(m.length>2?` +${m.length-2}`:'')):'' };
 const FAUTO=[['kit kat','kitkat'],['kitkat','kitkat'],['lacta','lacta'],['milka','milka'],['nestle','nestle'],['hershey','hersheys'],['pringles','pringles'],['cheez','cheezit'],['polvilho','polvilho'],['pipoca','pipoca'],['freddo','freddo'],['tiras de frango','tiras'],['monster','monster'],['milky moo','milkymoo'],['milkymoo','milkymoo'],['soda italiana','soda'],['trevisan','trevisan']];
-function autoF(e){if(!e||e.cat==='lugares'||!e.nome)return '';const n=gk(e);let k='';if(/ruf+les/.test(n))k=/tubo/.test(n)?'ruffles_tubo':'rufflessaco';else if(/^bur?g(u)?er$/.test(n))k='burguer';else{const f=FAUTO.find(a=>n.includes(a[0]));if(f)k=f[1]}return k&&FIG[k]?'fig:'+k:''}
+function autoF(e){if(!e||!['comidas','bebidas'].includes(e.cat)||!e.nome)return '';const n=gk(e);let k='';if(/ruf+les/.test(n))k=/tubo/.test(n)?'ruffles_tubo':'rufflessaco';else if(/^bur?g(u)?er$/.test(n))k='burguer';else{const f=FAUTO.find(a=>n.includes(a[0]));if(f)k=f[1]}return k&&FIG[k]?'fig:'+k:''}
 const gEm=e=>(isFig(e.emoji)?e.emoji:'')||((DB.find(x=>x.cat===e.cat&&isFig(x.emoji)&&gk(x)===gk(e))||{}).emoji)||autoF(e);
 const gImg=e=>{if(e.foto&&e.foto.img)return e.foto;const o=e.cat==='lugares'&&DB.find(x=>x.cat==='lugares'&&x.foto&&x.foto.img&&gk(x)===gk(e));return o?o.foto:null};
 const pf=e=>gImg(e)?gImg(e):{em:gEm(e)||(e.foto&&e.foto.em&&!String(e.foto.em).startsWith('fig:')?e.foto.em:'')||DEFEM[e.cat]||'📷',bg:(e.foto&&e.foto.bg)||'f-plain'};
@@ -953,11 +953,11 @@ function nos(){
  <div class="story"><div style="background:linear-gradient(160deg,#bf5139,#7d3424)"><i></i>${MESF[pm.getMonth()][0].toUpperCase()+MESF[pm.getMonth()].slice(1)} de vocês 💕<span style="font-size:24px">${PM.length} lembranças</span></div><div style="background:linear-gradient(160deg,#3f7fb5,#244c75)"><i></i>O favorito<span style="font-size:19px">${pfav?pfav.foto&&pfav.foto.em?pfav.foto.em+' ':'':''}${pfav?esc(pfav.nome):'-'}</span></div><div style="background:linear-gradient(160deg,#a8608c,#6b3458)"><i></i>Maior briga<span style="font-size:17px">${pdisc?esc(pdisc.nome)+'<br>J '+pdisc.notaJ+' · V '+pdisc.notaV:'Nenhuma 💕'}</span></div></div>
  </div>`;
 }
-function itens(){const ic=S.icat||'comidas';const m=new Map();DB.filter(e=>e.cat===ic&&done(e)&&e.nome).forEach(e=>{const k=gk(e);if(!m.has(k))m.set(k,{k,nome:e.nome,n:0,s:new Set(),t:e.tipo||'',em:''});const g=m.get(k);g.n++;if(e.sabor)g.s.add(e.sabor);if(isFig(gEm(e))&&!g.em)g.em=gEm(e)});
+function itens(){const ic=['comidas','bebidas'].includes(S.icat)?S.icat:'comidas';const m=new Map();DB.filter(e=>e.cat===ic&&done(e)&&e.nome).forEach(e=>{const k=gk(e);if(!m.has(k))m.set(k,{k,nome:e.nome,n:0,s:new Set(),t:e.tipo||'',em:''});const g=m.get(k);g.n++;if(e.sabor)g.s.add(e.sabor);if(isFig(gEm(e))&&!g.em)g.em=gEm(e)});
  const G=[...m.values()].sort((a,b)=>a.nome.localeCompare(b.nome)),no=G.filter(g=>!g.em),ok=G.filter(g=>g.em);
  const row=g=>`<div class="irow"><span class="ej ${g.em?'':'no'}">${g.em?emj(g.em):'＋'}</span><span class="nm"><b>${esc(g.nome)}</b><small>${g.n} ${g.n>1?'registros':'registro'}${g.s.size>1?' · '+g.s.size+' sabores':''}${g.t?' · '+esc(g.t):''}</small></span><span class="tr">${g.em?'':'a criar'}</span></div>`;
  return `<div class="page ctl"><div class="top"><button class="back" data-back aria-label="Voltar">${IC.back}</button><h1 class="hand">Nossos itens 📚</h1></div><div class="sub">as figurinhas são criadas pelo Claude; item sem figurinha fica pendente</div>
- <div class="ichips">${Object.entries(CATS).filter(([k])=>k!=='lugares').map(([k,c])=>`<button class="${k===ic?'on':''}" data-icat="${k}">${c.n}</button>`).join('')}</div>
+ <div class="ichips">${Object.entries(CATS).filter(([k])=>k==='comidas'||k==='bebidas').map(([k,c])=>`<button class="${k===ic?'on':''}" data-icat="${k}">${c.n}</button>`).join('')}</div>
  ${no.length?`<div class="iwarn">⚠️ ${no.length} ${no.length>1?'itens':'item'} sem figurinha: os registros ${no.length>1?'deles':'dele'} ficam pendentes até a figurinha ser criada.</div><div class="ihd">figurinha a criar</div>${no.map(row).join('')}`:''}
  ${ok.length?`<div class="ihd">com figurinha</div>${ok.map(row).join('')}`:''}${G.length?'':'<div class="empty">Nada cadastrado aqui ainda ✏️</div>'}</div>`}
 function ajustes(){
