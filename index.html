@@ -509,6 +509,7 @@ input,textarea,select{min-width:0;max-width:100%;text-overflow:ellipsis}input::p
 .smes{background:#fff;border-radius:18px;padding:14px 16px;margin-top:18px;box-shadow:0 2px 10px rgba(31,45,51,.08)}.smes h5{margin:0;font:700 23px/1 var(--hand)}.smes .bar5{display:flex;gap:3px;height:12px;border-radius:9px;overflow:hidden;background:#eef0ec;margin:11px 0 9px}.smes .bar5 i{background:var(--c);min-width:6px}.smes .lg{display:flex;flex-wrap:wrap;gap:5px 13px;font:600 12.5px var(--ui);color:var(--ink2)}.smes .lg span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:5px}.smes .pendtag{margin-top:12px}
 .sempty{background:#fff;border:2px dashed #b9d3cf;border-radius:20px;padding:26px 18px;text-align:center;margin-top:8px}.sempty i{font-style:normal;font-size:44px}.sempty b{display:block;font:700 26px/1.1 var(--hand);margin:8px 0 4px}.sempty p{margin:0 0 14px;font:500 14px/1.45 var(--ui);color:var(--ink2)}
 .pre .wk,.pre .shero,.pre .srow,.pre .scats,.pre .smes,.pre .sh1 .hi{opacity:0}
+.wait{opacity:.55;pointer-events:none}
 /* app real: tela cheia, sem moldura */
 html,body{height:100%;background:var(--paper);overscroll-behavior:none}
 .stage{display:block}.device{width:100%;height:100%;border-radius:0;padding:0;background:none;box-shadow:none;transform:none!important}
@@ -633,7 +634,7 @@ const SAMPLE=[
   if(e.cat==='comidas'&&!e.tipo){const t=[e.nome,...(e.tags||[])].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();e.tipo=/doce|gelad|sorvete|acai|chocolate|brigadeiro|bolo|torta|pudim|churros|donut|cookie|mcflurry|sundae|croissant|nutella|brownie|trufa|morango|pistache|waffle|panqueca doce|pave|mousse/.test(t)?'Doce':'Salgado'}});})();
 let S={dtab:'av',item:null,itemDel:null,unlocked:false,pin:'',view:'home',cat:null,id:null,filter:'todos',q:'',sort:'data',edit:null};
 const DMAIN={id:'main',n1:'Juliano',n2:'Vitória',g1:'m',g2:'f',ini:'2024-07-26T23:47'};
-const DIARIOS=()=>{try{return JSON.parse(localStorage.getItem('nd-diarios'))||[]}catch(e){return []}};
+let DIARIOS=()=>{try{return JSON.parse(localStorage.getItem('nd-diarios'))||[]}catch(e){return []}};
 let DI=DMAIN,DKEY='nd-db10';
 let PEEK=null;
 function pickDiario(){let dv=null;try{dv=JSON.parse(localStorage.getItem('nd-dev'))}catch(e){}const id=PEEK||(dv&&dv.d);let mo=null;try{mo=JSON.parse(localStorage.getItem('nd-main'))}catch(e){}DI=(id&&id!=='main'&&DIARIOS().find(x=>x.id===id))||Object.assign({},DMAIN,mo||{});DKEY=(DI.id||'main')==='main'?'nd-db10':'nd-db10:'+DI.id}
@@ -644,34 +645,44 @@ let DB;
 try{DB=JSON.parse(localStorage.getItem('nd-db-v1'))}catch(e){}
 
 if(!Array.isArray(DB))DB=[];
-const DBM=DB;function loadDB(){pickDiario();let x=null;try{x=JSON.parse(localStorage.getItem(DKEY))}catch(e){}DB=Array.isArray(x)?x:(DI.id==='main'?DBM:[])}loadDB();
-const API='https://script.google.com/macros/s/AKfycbwml7KL6BbhGEf6Zs8HHR4RyVYo1IopuNcctxILLuoxdmy5Qdfmh7xI3iyq3ojcY58C9Q/exec';let PINOK='',SNAP={},busy=false,Q=Promise.resolve();
-const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-function api(o){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({pin:PINOK},o))}).then(r=>r.json())}
-function cache(){LS.set('nd-db-v1',DB)}
-function setDB(list){DB=Array.isArray(list)?list:[];SNAP={};DB.forEach(e=>SNAP[e.id]=JSON.stringify(e));cache()}
+const API='https://script.google.com/macros/s/AKfycbwml7KL6BbhGEf6Zs8HHR4RyVYo1IopuNcctxILLuoxdmy5Qdfmh7xI3iyq3ojcY58C9Q/exec';let CTX=null;
+const ADM={pw:'',main:null,diarios:[],convites:[],regs:{}};
+DIARIOS=()=>[...(LS.get('nd-diarios')||[]),...ADM.diarios];
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+// celulares que já usavam o app com o PIN entram direto no diário de vocês
+if(!LS.get('nd-dev')&&LS.get('nd-ok'))LS.set('nd-dev',{t:Date.now(),d:'main'});
+const meuId=()=>(LS.get('nd-dev')||{}).d||'main';
+// cada diário tem a sua fila. Diário visitado pelo adm fica só na memória, não no celular
+function abrirCtx(){const id=DI.id||'main',mem=!!PEEK,suf=id==='main'?'':':'+id,pw=mem?ADM.pw:'';
+ CTX={id,mem,dk:'nd-db-v1'+suf,pk:'nd-pend'+suf,SNAP:{},PEND:mem?{}:LS.get('nd-pend'+suf)||{},Q:Promise.resolve(),auth:()=>mem?{senha:pw,diario:id}:LS.get('nd-chave')?{chave:LS.get('nd-chave')}:{pin:LS.get('nd-ok')}};
+ DB=mem?[]:LS.get(CTX.dk);if(!Array.isArray(DB))DB=[];DB.forEach(e=>CTX.SNAP[e.id]=JSON.stringify(e));setTimeout(()=>{if(S.unlocked)refresh()},0)}
+function apiC(c,o){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({},c.auth(),o))}).then(r=>r.json())}
+function cache(){if(!CTX.mem)LS.set(CTX.dk,DB)}
+function setDB(list){DB=Array.isArray(list)?list:[];CTX.SNAP={};DB.forEach(e=>CTX.SNAP[e.id]=JSON.stringify(e));cache()}
 // mudanças que ainda não chegaram na planilha (sem internet): ficam guardadas e são reenviadas
-let PEND=LS.get('nd-pend')||{};
-function setP(id,k){id=String(id);if(k)PEND[id]=k;else delete PEND[id];LS.set('nd-pend',PEND)}
-function mergeSrv(list){list=(list||[]).filter(e=>PEND[String(e.id)]!=='del');const loc=new Map(DB.map(e=>[String(e.id),e]));
- Object.keys(PEND).forEach(id=>{if(PEND[id]!=='save'||!loc.has(id))return;const i=list.findIndex(e=>String(e.id)===id);if(i>=0)list[i]=loc.get(id);else list.unshift(loc.get(id))});return list}
-function applyP(){let n=0;Object.keys(PEND).forEach(id=>{n++;if(PEND[id]==='save')delete SNAP[id];else SNAP[id]='x'});if(n)save()}
+function setP(c,id,k){id=String(id);if(k)c.PEND[id]=k;else delete c.PEND[id];if(!c.mem)LS.set(c.pk,c.PEND)}
+function mergeSrv(list){const P=CTX.PEND;list=(list||[]).filter(e=>P[String(e.id)]!=='del');const loc=new Map(DB.map(e=>[String(e.id),e]));
+ Object.keys(P).forEach(id=>{if(P[id]!=='save'||!loc.has(id))return;const i=list.findIndex(e=>String(e.id)===id);if(i>=0)list[i]=loc.get(id);else list.unshift(loc.get(id))});return list}
+function applyP(){let n=0;Object.keys(CTX.PEND).forEach(id=>{n++;if(CTX.PEND[id]==='save')delete CTX.SNAP[id];else CTX.SNAP[id]='x'});if(n)save()}
 function syncErr(){toast('⚠️ Não salvou na nuvem. Confira a internet')}
-function sess(){if(PINOK&&S.unlocked)LS.set('nd-sess',{pin:PINOK,t:Date.now(),view:S.view==='novo'?'home':S.view,id:S.id,cat:S.cat,filter:S.filter})}
+function sess(){if(S.unlocked&&!PEEK&&LS.get('nd-dev'))LS.set('nd-sess',{d:meuId(),t:Date.now(),view:S.view==='novo'?'home':S.view,id:S.id,cat:S.cat,filter:S.filter})}
+function saiu(){LS.set('nd-dev',null);LS.set('nd-chave',null);LS.set('nd-ok',null);LS.set('nd-sess',null);S.unlocked=false;S.edit=null;loadDB();render();toast('Este celular precisa de um convite novo',3500)}
+// troca o PIN antigo por uma chave só deste celular (se a planilha ainda for a antiga, segue no PIN)
+function trocaPin(){if(LS.get('nd-chave')||!LS.get('nd-ok'))return Promise.resolve();return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin:LS.get('nd-ok'),acao:'trocarPin'})}).then(r=>r.json()).then(r=>{if(r&&r.ok&&r.chave){LS.set('nd-chave',r.chave);LS.set('nd-ok',null)}}).catch(()=>{})}
 // atualiza por trás; só redesenha se algo mudou e mantém a rolagem
-function refresh(){Q=Q.then(()=>api({acao:'listar'})).then(r=>{if(!r||!r.ok)return;const L=mergeSrv(r.registros);const old=JSON.stringify(DB),nw=JSON.stringify(L);if(old===nw){applyP();return}setDB(L);applyP();
- const redraw=()=>{if(S.opening){setTimeout(redraw,500);return}if(S.edit||$('#ped'))return;const st=$('#scroll').scrollTop;render();$('#scroll').scrollTop=st};redraw()}).catch(()=>{})}
-function entrar(p,cb){const ok=LS.get('nd-ok');
- if(ok===p&&Array.isArray(DB)){PINOK=p;setDB(DB);cb(true);sess();refresh();return}   // PIN já conhecido: abre na hora com o que está guardado
- fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pin:p,acao:'listar'})}).then(r=>r.json()).then(r=>{if(r.ok){PINOK=p;LS.set('nd-ok',p);setDB(mergeSrv(r.registros));applyP();cb(true);sess()}else{if(r.erro==='pin')LS.set('nd-ok',null);else toast('Erro: '+r.erro);cb(false)}}).catch(()=>{toast('Sem internet 😕');cb(false)})}
-const save=()=>{cache();const ids=new Set();
- DB.forEach(e=>{ids.add(String(e.id));const j=JSON.stringify(e);if(SNAP[e.id]===j)return;SNAP[e.id]=j;const id=e.id;
-  setP(id,'save');Q=Q.then(()=>api({acao:'salvar',registro:JSON.parse(j)})).then(r=>{if(!r||!r.ok){if(SNAP[id]===j)delete SNAP[id];return syncErr()}if(SNAP[id]===j)setP(id,null);const x=DB.find(z=>z.id===id);
-   if(x&&x.foto&&x.foto.img&&x.foto.img.startsWith('data:')&&r.registro.foto){x.foto=r.registro.foto;SNAP[id]=JSON.stringify(x);cache()}}).catch(()=>{if(SNAP[id]===j)delete SNAP[id];syncErr()})});
- Object.keys(SNAP).forEach(k=>{if(ids.has(k))return;delete SNAP[k];setP(k,'del');const fail=()=>{if(!DB.some(e=>String(e.id)===k))SNAP[k]='x';syncErr()};Q=Q.then(()=>api({acao:'apagar',id:k})).then(r=>{if(!r||!r.ok)return fail();setP(k,null)}).catch(fail)})};
+function refresh(){const c=CTX;return c.Q=c.Q.then(()=>c.mem?0:trocaPin()).then(()=>apiC(c,{acao:'listar'})).then(r=>{if(CTX!==c||!r)return;if(!r.ok){if(!c.mem&&(r.erro==='chave'||r.erro==='pin'))saiu();return}
+ const pj=JSON.stringify(DI);if(r.perfil){meuPerfil(c.id,r.perfil);pickDiario()}
+ const L=mergeSrv(r.registros);if(JSON.stringify(DB)===JSON.stringify(L)&&pj===JSON.stringify(DI)){applyP();return}setDB(L);applyP();
+ const redraw=()=>{if(CTX!==c)return;if(S.opening){setTimeout(redraw,500);return}if(S.edit||$('#ped'))return;const st=$('#scroll').scrollTop;render();$('#scroll').scrollTop=st};redraw()}).catch(()=>{})}
+const save=()=>{cache();const c=CTX,ids=new Set();
+ DB.forEach(e=>{ids.add(String(e.id));const j=JSON.stringify(e);if(c.SNAP[e.id]===j)return;c.SNAP[e.id]=j;const id=e.id,ruim=()=>{if(c.SNAP[id]===j)delete c.SNAP[id];syncErr()};
+  setP(c,id,'save');c.Q=c.Q.then(()=>apiC(c,{acao:'salvar',registro:JSON.parse(j)})).then(r=>{if(!r||!r.ok)return ruim();if(c.SNAP[id]===j)setP(c,id,null);if(CTX!==c)return;const x=DB.find(z=>z.id===id);
+   if(x&&x.foto&&x.foto.img&&x.foto.img.startsWith('data:')&&r.registro.foto){x.foto=r.registro.foto;c.SNAP[id]=JSON.stringify(x);cache()}}).catch(ruim)});
+ Object.keys(c.SNAP).forEach(k=>{if(ids.has(k))return;delete c.SNAP[k];setP(c,k,'del');const fail=()=>{if(CTX===c&&!DB.some(e=>String(e.id)===k))c.SNAP[k]='x';syncErr()};c.Q=c.Q.then(()=>apiC(c,{acao:'apagar',id:k})).then(r=>{if(!r||!r.ok)return fail();setP(c,k,null)}).catch(fail)})};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){sess();return}
- if(!S.unlocked||!PINOK)return;const ss=LS.get('nd-sess');if(ss&&Date.now()-ss.t>LOCK_MS){S.unlocked=false;S.pin='';render();return}refresh()});
+ if(!S.unlocked)return;const ss=LS.get('nd-sess');if(!PEEK&&ss&&Date.now()-ss.t>LOCK_MS){S.unlocked=false;S.pin='';render();return}refresh()});
 addEventListener('pagehide',sess);document.addEventListener('click',()=>setTimeout(sess,0));
+function loadDB(){pickDiario();abrirCtx()}loadDB();
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -760,28 +771,44 @@ function animateHome(){const a=$('#app');a.classList.remove('pre');let t=0;const
  $('#tab').animate([{translate:'0 100%'},{translate:'0 0'}],{duration:450,delay:200,easing:'cubic-bezier(.2,.9,.3,1)',fill:'backwards'})}
 
 
-function needPin(){return !LS.get('nd-ok')}
+function needPin(){return false}
 // ===== convite (1ª vez no celular) + adm =====
-const INVITE=false,ADMPW=null;
+const INVITE=true,ADMPW='';
 const needInv=()=>INVITE&&!LS2.get('nd-dev');
 const LS2={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const TK=()=>LS2.get('nd-tokens')||[];
-const DLIST=()=>LS2.get('nd-diarios')||[];
-const dMain=()=>Object.assign({},DMAIN,LS2.get('nd-main')||{});
+/*SERV real: conversa com o Apps Script*/
+let SEMS=false;const svTem=async()=>{const r=await post({senha:'',acao:'admPainel'});SEMS=r.erro==='semsenha'&&!PEEK&&!!LS.get('nd-dev')&&meuId()==='main'};
+const TK=()=>ADM.convites,DLIST=()=>ADM.diarios;
+const dMain=()=>Object.assign({},DMAIN,LS2.get('nd-main')||{},ADM.main||{},{id:'main'});
 const dGet=id=>id==='main'?dMain():DLIST().find(x=>x.id===id);
-function dSet(id,o){if(id==='main'){LS2.set('nd-main',Object.assign(LS2.get('nd-main')||{},o));return}LS2.set('nd-diarios',DLIST().map(x=>x.id===id?Object.assign(x,o):x))}
+const dDB=id=>ADM.regs[id]||[];
+const ERRS={senha:'Senha errada',semsenha:'Crie a senha do adm no celular que usa o nosso diário',curta:'Use 6 letras ou números, no mínimo',jatem:'A senha do adm já foi criada',espera:'Muitas tentativas. Espere 15 minutos ⏳',convite:'Código inválido ou já usado 😕',pin:'Falta atualizar o código no Apps Script'};
+const errMsg=r=>ERRS[r&&r.erro]||'Erro: '+(r&&r.erro||'sem resposta');
+const post=o=>fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(o)}).then(r=>r.json()).catch(()=>({ok:false,erro:'net'}));
+ERRS.net='Sem internet 😕';
+function painel(r){ADM.main=r.main;ADM.diarios=r.diarios||[];ADM.convites=r.convites||[];ADM.regs=r.regs||{};if(r.main&&meuId()==='main')LS2.set('nd-main',r.main)}
+async function admApi(o){const r=await post(Object.assign({senha:ADM.pw},o));if(!r.ok){toast(errMsg(r),3000);return null}painel(r);return r}
+async function svAdm(p,p2){if(p2!==undefined){if(p.length<6)return ERRS.curta;if(p!==p2)return 'As duas senhas estão diferentes';const n=await post(Object.assign({acao:'criarSenha',nova:p},CTX.auth()));if(!n.ok&&n.erro!=='jatem')return errMsg(n);if(!n.ok){SEMS=false;return ERRS.jatem}SEMS=false}
+ const r=await post({senha:p,acao:'admPainel'});if(!r.ok)return errMsg(r);ADM.pw=p;painel(r);return ''}
+async function svConv(d){const r=await admApi({acao:'admConvite',diario:d});return r&&r.codigo}
+const svCanc=async c=>!!await admApi({acao:'admCancelar',codigo:c});
+async function svPerfil(id,o,adm){if(adm)return !!await admApi({acao:'admPerfil',diario:id,perfil:o});const r=await post(Object.assign({acao:'perfil',perfil:o},CTX.auth()));if(!r.ok){toast(errMsg(r),3000);return false}meuPerfil(id,r.perfil);return true}
+function meuPerfil(id,p){if(!p)return;if(PEEK===id){ADM.diarios=ADM.diarios.map(x=>x.id===id?Object.assign({},x,p):x);if(id==='main')ADM.main=p;return}if(id==='main')LS2.set('nd-main',p);else LS2.set('nd-diarios',[p])}
+function entrou(r){LS2.set('nd-chave',r.chave);LS2.set('nd-dev',{t:Date.now(),d:r.diario});meuPerfil(r.diario,r.perfil);LS2.set(r.diario==='main'?'nd-db-v1':'nd-db-v1:'+r.diario,r.registros||[])}
+async function svVer(c){let r=await post({acao:'verConvite',codigo:c});if(!r.ok)return {ok:false,msg:errMsg(r)};if(r.novo){LS2.set('nd-setup',{t:Date.now(),v:3,c});LS2.set('nd-conv',c);return {ok:true,novo:true}}
+ r=await post({acao:'usarConvite',codigo:c});if(!r.ok)return {ok:false,msg:errMsg(r)};entrou(r);return {ok:true}}
+async function svCriar(f){const r=await post({acao:'usarConvite',codigo:LS2.get('nd-conv'),perfil:f});if(!r.ok){toast(errMsg(r),3200);if(r.erro==='convite'){LS2.set('nd-setup',null);LS2.set('nd-conv',null);S.su=null;render()}return false}entrou(r);LS2.set('nd-conv',null);return true}
+/*FIMSERV*/
+let WAIT=false;async function espera(b,fn){if(WAIT)return;WAIT=true;if(b)b.classList.add('wait');try{return await fn()}finally{WAIT=false;if(b)b.classList.remove('wait')}}
 const dNm=x=>x&&x.tipo==='pessoal'?esc(x.n1):x?esc(x.n1)+' &amp; '+esc(x.n2):'?';
 const dIni=x=>x.tipo==='pessoal'?String(x.n1||'?').trim().charAt(0).toUpperCase():String(x.n1||'?').trim().charAt(0).toUpperCase()+' ♥ '+String(x.n2||'?').trim().charAt(0).toUpperCase();
 const dDt=x=>x.ini?x.ini.slice(8,10)+'/'+x.ini.slice(5,7)+'/'+x.ini.slice(0,4):'';
 const AVC=[['#3f7fb5','#7fc4c9'],['#6b3fa0','#e08cc4'],['#2d7a3c','#a6d36b'],['#b8862b','#f0b56a'],['#3b4a6b','#8a9bc4']];
 const avSt=id=>{if(id==='main')return '--a1:#c8573e;--a2:#e58fb0';let h=0;String(id).split('').forEach(c=>h=(h*31+c.charCodeAt(0))%997);const c=AVC[h%AVC.length];return `--a1:${c[0]};--a2:${c[1]}`};
-const dDB=id=>{const k=id==='main'?'nd-db10':'nd-db10:'+id;let x=null;try{x=JSON.parse(localStorage.getItem(k))}catch(e){}return Array.isArray(x)?x:(id==='main'&&DI.id==='main'?DB:(id==='main'?DBM:[]))};
 const fdt=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' às '+new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
-function genTk(d){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';const r=new Uint32Array(8);crypto.getRandomValues(r);r.forEach((x,i)=>{c+=(i===4?'-':'')+A[x%A.length]});const L=TK();L.unshift({c,t:Date.now(),d});LS2.set('nd-tokens',L);return c}
-function useTk(c){c=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');const L=TK(),i=L.findIndex(x=>x.c.replace('-','')===c);if(i<0)return false;const tk=L[i];L.splice(i,1);LS2.set('nd-tokens',L);const d=tk.d||'main';if(d==='novo'){S.su=null;LS2.set('nd-setup',{t:Date.now(),v:3});return true}const D=dGet(d);if(!D)return false;dSet(d,{entrou:D.entrou||Date.now(),ult:Date.now(),aparelhos:(D.aparelhos||0)+1});LS2.set('nd-dev',{t:Date.now(),d});loadDB();return true}
 function admTk(x){const D=dGet(x.d||'main');return `<div class="tk"><span><b>${x.c}</b><small>${(x.d||'main')==='main'?'💕 pro nosso diário':x.d==='novo'?'📖 diário novo (quem entrar preenche)':(D&&D.tipo==='pessoal'?'👤':'💑')+' diário de '+dNm(D)} · ${fdt(x.t)}</small></span><button data-admdel="${x.c}" aria-label="cancelar convite">✕</button></div>`}
 function admWin(){let o=$('#admw');if(!o){o=document.createElement('div');o.id='admw';$('#scr').appendChild(o)}const A=S.adm=S.adm||{tab:'conv'};
- if(!S.admOk){o.className='cmodal adm pw';o.innerHTML=`<div class="lockbox"><div class="lk">🔐</div><h3>Área do adm</h3><p>Digite a senha do adm.</p><input id="admpw" type="password" inputmode="numeric" placeholder="••••" autocomplete="off"><button class="go" data-admgo>Entrar</button><button class="cx" data-admx>fechar</button></div>`;setTimeout(()=>{const i=$('#admpw');if(i)i.focus()},60);return}
+ if(!S.admOk){o.className='cmodal adm pw';o.innerHTML=`<div class="lockbox"><div class="lk">🔐</div><h3>Área do adm</h3><p>${SEMS?'Crie a senha do adm. Só você deve saber.':'Digite a senha do adm.'}</p><input id="admpw" type="password" placeholder="${SEMS?'nova senha':'••••••'}" autocomplete="off">${SEMS?'<input id="admpw2" type="password" placeholder="repita a senha" autocomplete="off">':''}<button class="go" data-admgo>${SEMS?'Criar senha':'Entrar'}</button><button class="cx" data-admx>fechar</button></div>`;setTimeout(()=>{const i=$('#admpw');if(i)i.focus()},60);return}
  o.className='cmodal adm';const L=TK(),D=[dMain(),...DLIST()];let body='';
  const link=location.href.split('#')[0],msg=(c,x)=>encodeURIComponent((x.id==='main'?'Oi! 💕 Baixa o nosso diário por esse link: ':x.id==='novo'?'Oi! 📖 Te dei um diário novo. Dá pra usar em casal ou só você. Baixa por esse link: ':x.tipo==='pessoal'?'Oi! 📖 Baixa o seu diário ('+x.n1+') por esse link: ':'Oi! 💑 Baixa o diário de vocês ('+x.n1+' & '+x.n2+') por esse link: ')+link+'\nNa primeira vez ele pede um código. Usa este (só vale uma vez): '+c);
  if(A.view){const x=dGet(A.view),R=dDB(A.view),done1=R.filter(e=>e.status!=='quero'),wi=R.length-done1.length,dd=x.ini?Math.floor((Date.now()-new Date(x.ini))/864e5):0;
@@ -796,7 +823,7 @@ function admWin(){let o=$('#admw');if(!o){o=document.createElement('div');o.id='
   ${nv?`<div class="emp" style="margin-top:10px">✍️ Quem entrar com esse convite escolhe se o diário é de casal ou pessoal e preenche os dados na primeira vez.</div>`:''}<button class="go" data-admnew>${nv?'📖 Gerar convite de diário novo':'🔑 Gerar convite'}</button>
   ${A.code?(()=>{const t=A.code,x=t.d==='novo'?null:(dGet(t.d)||dMain());return `<div class="tick"><small>${x?'convite pro diário de':'convite pra'}</small><div class="who2">${x?dNm(x):'um diário novo 📖'}</div><div class="cd">${t.c}</div><small>vale uma vez só · some quando for usado</small><div class="row3"><button class="cp" data-admcopy="${t.c}">📋 Copiar</button><a class="wa" href="https://wa.me/?text=${msg(t.c,x||{id:'novo'})}" target="_blank" rel="noopener">💬 WhatsApp</a></div></div>`})():''}
   <div class="lbl" style="margin-top:22px">esperando ser usados (${L.length})</div>${L.length?L.map(admTk).join(''):'<div class="emp">Nenhum convite aberto 🙂</div>'}
-  <div class="test">🧪 <b>Só na prévia:</b> gere um convite, toque abaixo e digite o código na capa como se fosse o celular da pessoa.<button data-admfresh>📱 Fingir que é um celular novo</button></div>`}
+  `}
  else{body=`<div class="lbl">${D.length} ${D.length>1?'diários':'diário'}</div>${D.map(x=>{const R=dDB(x.id).filter(e=>e.status!=='quero').length,pt=L.filter(t=>(t.d||'main')===x.id).length;return `<div class="dc"><div class="dtop"><div class="av" style="${avSt(x.id)}">${dIni(x)}</div><div class="dn"><b>${dNm(x)}</b><small>${x.tipo==='pessoal'?'👤 pessoal':'💑 casal'} · desde ${dDt(x)||'?'} · ${R} ${R===1?'registro':'registros'}</small>${x.id==='main'?'<span class="st me">⭐ o nosso</span>':x.teste?'<span class="st wt">🧪 diário de teste</span>':x.entrou?`<span class="st ok">✅ entrou ${fdt(x.entrou)}</span>`:`<span class="st wt">⏳ esperando entrar${pt?' · '+pt+' convite'+(pt>1?'s':''):''}</span>`}</div></div><div class="dbt"><button data-admview="${x.id}">👁️ Ver</button><button data-admgoin="${x.id}">🚪 Entrar</button><button data-admedit="${x.id}">✏️ Perfil</button></div></div>`}).join('')}`}
  o.innerHTML=`<div class="sheet2"><div class="ah"><h3>🔑 Painel do adm</h3><p>convites e diários</p><button class="x" data-admx aria-label="fechar">✕</button>${A.view||A.edit?'':`<div class="atabs"><button class="${A.tab==='conv'?'on':''}" data-admtab="conv">✉️ Convidar</button><button class="${A.tab==='dia'?'on':''}" data-admtab="dia">📒 Diários (${D.length})</button></div>`}</div><div class="ab">${body}</div></div>`}
 // perfil do casal: os mesmos campos servem pro cadastro (depois do convite), pros Ajustes e pro adm
@@ -831,7 +858,8 @@ function setupForm(){if(!S.su){const v=LS2.get('nd-setup')||{};S.su={step:v.v===
  return `<div class="sustrip"></div><div class="su2 adm"><div class="suw"><div class="sutop">${step?`<button class="back" data-suback aria-label="Voltar">${IC.back}</button>`:'<span></span>'}<div class="sudots">${[...SU,0].map((_,i)=>`<i class="${i===step?'on':i<step?'ok':''}"></i>`).join('')}</div><span></span></div>
  ${fim?`<div class="suh"><div class="av big" style="${f.tipo==='pessoal'?'--a1:#1f6f6b;--a2:#6fbdb4':'--a1:#c8573e;--a2:#e58fb0'}">${dIni(f)}</div><h2>${dNm(f)}</h2><p>${f.tipo==='pessoal'?'seu diário pessoal':`juntos há ${dd} ${dd===1?'dia':'dias'}`}</p></div><div class="card2 sures">${pfInfo(f).map(l=>`<div>${l}</div>`).join('')}${f.tipo==='pessoal'?'':`<div>💘 desde ${dBR(f.ini)}</div>`}</div><p class="suadm">Dá pra mudar depois em Ajustes. O adm que fez o convite também consegue abrir este diário e ver estas informações.</p><button class="go" data-setok>📖 Criar ${f.tipo==='pessoal'?'meu':'nosso'} diário</button>`
  :`<div class="suh">${step?'':'<span class="suok">✅ Convite aceito!</span>'}<div class="sui">${t[1]}</div><h2>${esc(t[2])}</h2><p>${t[3]}</p></div><div class="card2">${pfF(f,[t[0]])}</div>${t[0]==='tipo'&&!f.tipo?'':'<button class="go" data-sunext>Continuar</button>'}${opt?'<button class="cx2" data-suskip>pular, preencho depois</button>':''}${step?'':'<p class="suadm">O adm que fez o convite também consegue abrir este diário e ver o que for preenchido aqui.</p>'}`}</div></div>`}
-function invTry(){const i=$('#invq');if(!i)return;if(!i.value.trim()){toast('Digite o código do convite');return}if(useTk(i.value)){S.invJust=!LS2.get('nd-setup');render()}else{toast('Código inválido ou já usado 😕',2600);const c=$('#bcover');if(c)c.animate([{transform:'translateX(0)'},{transform:'translateX(-12px)'},{transform:'translateX(10px)'},{transform:'translateX(0)'}],{duration:360})}}
+function invTry(){const i=$('#invq');if(!i)return;const c=i.value.trim();if(!c){toast('Digite o código do convite');return}
+ espera($('[data-invok]'),async()=>{const r=await svVer(c);if(r.ok){S.su=null;S.invJust=!r.novo;loadDB();render();return}toast(r.msg,2800);const k=$('#bcover');if(k)k.animate([{transform:'translateX(0)'},{transform:'translateX(-12px)'},{transform:'translateX(10px)'},{transform:'translateX(0)'}],{duration:360})})}
 document.addEventListener('input',ev=>{const c=/^pf-nc([12])$/.exec(ev.target.id||'');if(c){const f=pfCur(),n=$('#pf-n'+c[1]),old=prim(f['nc'+c[1]]);f['nc'+c[1]]=ev.target.value;if(n&&(!n.value.trim()||n.value.trim()===old)){n.value=prim(ev.target.value).slice(0,24);f['n'+c[1]]=n.value}}});
 document.addEventListener('input',ev=>{const m=/^pf-nas([12])$/.exec(ev.target.id||'');if(m){const v=ev.target.value,o=$('#pf-age'+m[1]);if(o)o.innerHTML=v&&v<=hoje()&&v>'1900'?idade(v)+' anos':'&nbsp;'}});
 document.addEventListener('keydown',ev=>{if(ev.key!=='Enter')return;if(ev.target.id==='invq'){ev.preventDefault();invTry()}if(ev.target.id==='admpw'){ev.preventDefault();const b=$('[data-admgo]');if(b)b.click()}});
@@ -1255,38 +1283,38 @@ document.addEventListener('click',ev=>{
  touch();
  const b=ev.target.closest('button,[data-k]');if(!b)return;
  const d=b.dataset;
- if(d.adm!==undefined){S.admOk=false;S.adm={tab:'conv'};admWin();return}
+ if(d.adm!==undefined){S.admOk=false;S.adm={tab:'conv'};const h=SEMS;admWin();svTem().then(()=>{if(SEMS!==h&&$('#admw')&&!S.admOk)admWin()});return}
  if(d.admx!==undefined){const o=$('#admw');if(o)o.remove();S.admOk=false;return}
- if(d.admgo!==undefined){const i=$('#admpw');if(i&&i.value===ADMPW){S.admOk=true;admWin()}else{toast('Senha errada');if(i){i.value='';i.focus()}}return}
+ if(d.admgo!==undefined){const i=$('#admpw');if(!i||!i.value)return;espera(b,async()=>{const i2=$('#admpw2'),er=await svAdm(i.value,i2?i2.value:undefined);if(!er){S.admOk=true;admWin()}else{toast(er,3200);if(i2&&!SEMS)admWin();else{i.value='';if(i2)i2.value='';i.focus()}}});return}
  if(d.admtab){S.adm={tab:d.admtab};admWin();return}
  if(d.admmode){S.adm.mode=d.admmode==='novo'?'novo':null;admWin();return}
- if(d.admnew!==undefined){const A=S.adm;const id=A.mode==='novo'?'novo':'main';const c=genTk(id);A.code={c,d:id};admWin();setTimeout(()=>{const t=$('#admw .tick');if(t)t.scrollIntoView({behavior:'smooth',block:'center'})},50);return}
- if(d.admdel){LS2.set('nd-tokens',TK().filter(x=>x.c!==d.admdel));if(S.adm.code&&S.adm.code.c===d.admdel)S.adm.code=null;admWin();toast('Convite cancelado');return}
+ if(d.admnew!==undefined){const A=S.adm;const id=A.mode==='novo'?'novo':'main';espera(b,async()=>{const c=await svConv(id);if(!c)return;A.code={c,d:id};admWin();setTimeout(()=>{const t=$('#admw .tick');if(t)t.scrollIntoView({behavior:'smooth',block:'center'})},50)});return}
+ if(d.admdel){espera(b,async()=>{if(!await svCanc(d.admdel))return;if(S.adm.code&&S.adm.code.c===d.admdel)S.adm.code=null;admWin();toast('Convite cancelado')});return}
  if(d.admcopy){(navigator.clipboard?navigator.clipboard.writeText(d.admcopy):Promise.reject()).then(()=>toast('Código copiado ✓')).catch(()=>toast('Copie: '+d.admcopy,3000));return}
  if(d.admview){S.adm={tab:'dia',view:d.admview};admWin();return}
  if(d.admedit){S.adm={tab:'dia',edit:d.admedit,back:S.adm.view||null};admWin();return}
  if(d.admback!==undefined){const bk=S.adm.back;S.adm={tab:'dia',view:S.adm.edit&&bk?bk:null};admWin();return}
- if(d.admsave){pfRead();const f=S.adm.f,er=pfErr(f,pfAll(f));if(er){toast(er);return}dSet(d.admsave,pfData(f,dGet(d.admsave).ini));pickDiario();toast('Perfil salvo ✓');S.adm={tab:'dia',view:d.admsave};admWin();render();return}
+ if(d.admsave){pfRead();const f=S.adm.f,er=pfErr(f,pfAll(f));if(er){toast(er);return}espera(b,async()=>{if(!await svPerfil(d.admsave,pfData(f,dGet(d.admsave).ini),true))return;pickDiario();toast('Perfil salvo ✓');S.adm={tab:'dia',view:d.admsave};render();admWin()});return}
  if(b.closest('[data-pfg]')&&d.gv){pfRead();pfCur()[b.closest('[data-pfg]').dataset.pfg]=d.gv;pfDraw();return}
  if(d.pfsit){pfRead();const f=pfCur();f.sit=f.sit===d.pfsit?'':d.pfsit;pfDraw();return}
  if(d.pfgos!==undefined){pfRead();const f=pfCur(),g=GOSTOS[+d.pfgos];f.gos=f.gos.includes(g)?f.gos.filter(x=>x!==g):[...f.gos,g];pfDraw();return}
  if(d.perf!==undefined){S.perf=pfOf(DI);perfWin();return}
  if(d.perfx!==undefined){const o=$('#perfw');if(o)o.remove();return}
- if(d.perfsave!==undefined){pfRead();const er=pfErr(S.perf,pfAll(S.perf));if(er){toast(er);return}dSet(DI.id||'main',pfData(S.perf,DI.ini));$('#perfw').remove();pickDiario();render();toast('Salvo 💕');return}
+ if(d.perfsave!==undefined){pfRead();const er=pfErr(S.perf,pfAll(S.perf));if(er){toast(er);return}espera(b,async()=>{if(!await svPerfil(DI.id||'main',pfData(S.perf,DI.ini)))return;const w=$('#perfw');if(w)w.remove();pickDiario();render();toast('Salvo 💕')});return}
  if(d.sunext!==undefined){pfRead();const er=pfErr(S.su.f,[suSt(S.su.f)[S.su.step][0]],true);if(er){toast(er);return}S.su.step++;suSave();render();return}
  if(d.suskip!==undefined){const f=S.su.f,k=suSt(f)[S.su.step][0];f[k]=k==='gos'?[]:'';S.su.step++;suSave();render();return}
  if(d.suback!==undefined){pfRead();S.su.step--;suSave();render();return}
- if(d.admtkd){const c=genTk(d.admtkd);S.adm={tab:'conv',code:{c,d:d.admtkd}};admWin();return}
- if(d.admgoin){const id=d.admgoin;let dv=LS2.get('nd-dev');PEEK=(dv&&dv.d||'main')===id?null:id;loadDB();const o=$('#admw');if(o)o.remove();S.admOk=false;S.stk=[];if(S.unlocked){go('home');toast(PEEK?'👁️ Você está no diário de '+(SO()?DI.n1:DI.n1+' & '+DI.n2):'De volta ao nosso diário 💕')}else{render();unlockOpen()}return}
+ if(d.admtkd){espera(b,async()=>{const c=await svConv(d.admtkd);if(!c)return;S.adm={tab:'conv',code:{c,d:d.admtkd}};admWin()});return}
+ if(d.admgoin){const id=d.admgoin;let dv=LS2.get('nd-dev');PEEK=dv&&(dv.d||'main')===id?null:id;loadDB();const o=$('#admw');if(o)o.remove();S.admOk=false;S.stk=[];if(S.unlocked){go('home');toast(PEEK?'👁️ Você está no diário de '+(SO()?DI.n1:DI.n1+' & '+DI.n2):'De volta ao nosso diário 💕')}else{render();unlockOpen()}return}
  if(d.peekx!==undefined){PEEK=null;loadDB();S.stk=[];go('home');toast('De volta ao nosso diário 💕');return}
  if(d.sutipo){S.su.f.tipo=d.sutipo;S.su.step=1;suSave();render();const g=$('.su2');if(g)g.scrollTop=0;return}
- if(d.setok!==undefined){const f=S.su.f;if(f.tipo==='pessoal'&&!f.ini)f.ini=hoje();const er=pfErr(f,['tipo',...pfAll(f)],true);if(er){toast(er);return}const id='d'+Date.now();LS2.set('nd-diarios',[...DLIST(),{id,...pfData(f),criado:Date.now(),entrou:Date.now(),aparelhos:1}]);LS2.set('nd-setup',null);LS2.set('nd-dev',{t:Date.now(),d:id});S.su=null;loadDB();S.invJust=true;render();return}
+ if(d.setok!==undefined){const f=S.su.f;if(f.tipo==='pessoal'&&!f.ini)f.ini=hoje();const er=pfErr(f,['tipo',...pfAll(f)],true);if(er){toast(er);return}espera(b,async()=>{if(!await svCriar(pfData(f)))return;LS2.set('nd-setup',null);S.su=null;loadDB();S.invJust=true;render()});return}
  if(d.admfresh!==undefined){LS2.set('nd-dev',null);LS2.set('nd-setup',null);S.su=null;PEEK=null;loadDB();S.invJust=false;const o=$('#admw');if(o)o.remove();S.admOk=false;lockNow();toast('Pronto: agora é um celular novo 📱');return}
  if(d.invok!==undefined){invTry();return}
- if(d.openbook!==undefined){if(!busy){busy=true;entrar(LS.get('nd-ok'),ok=>{busy=false;if(ok)unlockOpen();else render()})}return}
+ if(d.openbook!==undefined){S.invJust=false;unlockOpen();refresh();return}
  if(d.k!==undefined){if(d.k==='⌫')S.pin=S.pin.slice(0,-1);else if(S.pin.length<4)S.pin+=d.k;
   const dots=$('#dots');if(dots)dots.innerHTML=[0,1,2,3].map(i=>`<i class="${S.pin.length>i?'on':''}"></i>`).join('');
-  if(S.pin.length===4&&!busy){busy=true;const P=S.pin;entrar(P,ok=>{busy=false;if(ok){S.unlocked=true;S.view='home';S.opening=true;touch();render();$('#scroll').scrollTop=0;openBook()}else{const c=$('#bcover');c.animate([{transform:'translateX(0)'},{transform:'translateX(-14px)'},{transform:'translateX(12px)'},{transform:'translateX(-8px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:420,easing:'ease-out'});setTimeout(()=>{S.pin='';const d2=$('#dots');if(d2)d2.innerHTML=[0,1,2,3].map(()=>'<i></i>').join('')},300)}})}return}
+  if(S.pin.length===4){if(S.pin==='1234'){S.unlocked=true;S.view='home';S.opening=true;touch();render();$('#scroll').scrollTop=0;openBook()}else{const c=$('#bcover');c.animate([{transform:'translateX(0)'},{transform:'translateX(-14px)'},{transform:'translateX(12px)'},{transform:'translateX(-8px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:420,easing:'ease-out'});setTimeout(()=>{S.pin='';const d2=$('#dots');if(d2)d2.innerHTML=[0,1,2,3].map(()=>'<i></i>').join('')},300)}}return}
  if(d.go){S.dd=false;if(d.go==='quero')S.wcat=null;if(S.view==='novo'&&d.go!=='novo')S.edit=null;if(d.go==='novo')S.edit=null;const x={};if(d.go==='lista'){x.cat=null;x.filter=d.f||'todos';x.q=''}go(d.go,x,d.go==="tipos"?"back":undefined);return}
  if(d.cat){go(TIPOS[d.cat]?'tipos':'lista',{cat:d.cat,filter:'todos',q:''});return}
  if(d.tf){go('lista',{filter:d.tf,q:''});return}
@@ -1452,6 +1480,6 @@ document.addEventListener('input',touch);
 function fit(){const k=Math.min(1,(innerWidth-12)/421,(innerHeight-12)/880);$('#dev').style.transform='scale('+k+')'}
 addEventListener('resize',fit);fit();
 function tick(){const d=new Date();const t=d.getHours()+':'+String(d.getMinutes()).padStart(2,'0');document.querySelectorAll('#clock,.clk').forEach(e=>e.textContent=t)}tick();setInterval(tick,30000);
-closeApp=function(){};appOpen=true;{const ss=LS.get('nd-sess');if(ss&&ss.pin&&LS.get('nd-ok')===ss.pin&&Date.now()-ss.t<LOCK_MS){PINOK=ss.pin;setDB(DB);S.unlocked=true;Object.assign(S,{view:ss.view||'home',id:ss.id,cat:ss.cat,filter:ss.filter||'todos'});touch();render();refresh()}else render()}
+closeApp=function(){};appOpen=true;{const ss=LS.get('nd-sess');if(ss&&LS.get('nd-dev')&&ss.d===meuId()&&Date.now()-ss.t<LOCK_MS){S.unlocked=true;Object.assign(S,{view:ss.view||'home',id:ss.id,cat:ss.cat,filter:ss.filter||'todos'});touch();render();refresh()}else render()}
 </script>
 </html>
